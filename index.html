@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Review Intelligence — hirist ops</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0F1117;--bg2:#161B27;--bg3:#1E2535;--bg4:#252D40;
+  --border:#2A3348;--border2:#334060;
+  --text:#E8EAF0;--text2:#9BA3BF;--text3:#5C6480;
+  --brand:#4F8EF7;--brand-dim:rgba(79,142,247,.12);
+  --green:#22C55E;--green-dim:rgba(34,197,94,.12);
+  --amber:#F59E0B;--amber-dim:rgba(245,158,11,.12);
+  --red:#EF4444;--red-dim:rgba(239,68,68,.12);
+  --purple:#A855F7;--purple-dim:rgba(168,85,247,.12);
+  --teal:#14B8A6;--teal-dim:rgba(20,184,166,.12);
+  --r:10px;--r2:14px;
+}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ── LAYOUT ── */
+.shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+@media(max-width:900px){.shell{grid-template-columns:1fr}}
+
+/* ── SIDEBAR ── */
+.sidebar{background:var(--bg2);border-right:1px solid var(--border);padding:1.5rem 1rem;display:flex;flex-direction:column;gap:.25rem;position:sticky;top:0;height:100vh;overflow-y:auto}
+@media(max-width:900px){.sidebar{display:none}}
+.sidebar-logo{font-size:16px;font-weight:700;color:var(--text);margin-bottom:1.5rem;padding:0 .5rem;display:flex;align-items:center;gap:8px}
+.sidebar-logo span{color:var(--brand)}
+.sidebar-section{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);padding:.5rem .5rem .25rem;margin-top:.75rem}
+.nav-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--text2);font-size:13px;font-weight:500;transition:all .15s;border:none;background:none;width:100%;text-align:left}
+.nav-item:hover{background:var(--bg3);color:var(--text)}
+.nav-item.active{background:var(--brand-dim);color:var(--brand)}
+.nav-badge{margin-left:auto;background:var(--red);color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px}
+
+/* ── MAIN ── */
+.main{display:flex;flex-direction:column;overflow:hidden}
+.topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:.875rem 1.5rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.topbar-left{display:flex;flex-direction:column;gap:2px}
+.topbar-title{font-size:16px;font-weight:600;color:var(--text)}
+.topbar-sub{font-size:12px;color:var(--text3)}
+.topbar-right{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.sync-badge{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);background:var(--bg3);padding:6px 12px;border-radius:999px;border:1px solid var(--border)}
+.sync-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 2s ease infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.filter-btn{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);background:var(--bg3);padding:6px 12px;border-radius:8px;border:1px solid var(--border);cursor:pointer;font-family:'Inter',sans-serif;transition:all .15s}
+.filter-btn:hover,.filter-btn.active{border-color:var(--brand);color:var(--brand);background:var(--brand-dim)}
+.content{padding:1.5rem;display:flex;flex-direction:column;gap:1.5rem;flex:1;overflow-y:auto}
+
+/* ── STATS ROW ── */
+.stats-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.75rem}
+@media(max-width:1100px){.stats-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:640px){.stats-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1rem 1.25rem}
+.stat-label{font-size:11px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.5rem}
+.stat-val{font-size:26px;font-weight:700;color:var(--text);line-height:1;margin-bottom:.25rem}
+.stat-delta{font-size:12px;color:var(--text3)}
+.stat-delta.up{color:var(--green)}
+.stat-delta.dn{color:var(--red)}
+
+/* ── SENTIMENT BAR ── */
+.sentiment-row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+@media(max-width:800px){.sentiment-row{grid-template-columns:1fr}}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:1.25rem}
+.panel-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.panel-title{font-size:13px;font-weight:600;color:var(--text)}
+.panel-meta{font-size:11px;color:var(--text3)}
+.sentiment-bars{display:flex;flex-direction:column;gap:.625rem}
+.s-bar-row{display:flex;align-items:center;gap:.75rem}
+.s-bar-label{font-size:12px;color:var(--text2);width:64px;flex-shrink:0}
+.s-bar-track{flex:1;height:8px;background:var(--bg4);border-radius:4px;overflow:hidden}
+.s-bar-fill{height:100%;border-radius:4px;transition:width .6s ease}
+.s-bar-pct{font-size:12px;font-weight:600;width:36px;text-align:right;flex-shrink:0}
+.donut-wrap{display:flex;align-items:center;gap:1.25rem}
+.donut-legend{display:flex;flex-direction:column;gap:.5rem;flex:1}
+.legend-item{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2)}
+.legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.legend-val{margin-left:auto;font-weight:600;color:var(--text)}
+
+/* ── REVIEW TABLE ── */
+.table-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden}
+.table-toolbar{padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.table-title{font-size:13px;font-weight:600;color:var(--text);margin-right:auto}
+.tab-pill{font-size:12px;font-weight:500;padding:5px 12px;border-radius:999px;border:1px solid var(--border);color:var(--text2);cursor:pointer;transition:all .15s;background:none;font-family:'Inter',sans-serif}
+.tab-pill:hover{border-color:var(--border2);color:var(--text)}
+.tab-pill.active{background:var(--brand-dim);border-color:var(--brand);color:var(--brand)}
+.tab-pill.red.active{background:var(--red-dim);border-color:var(--red);color:var(--red)}
+.review-list{max-height:600px;overflow-y:auto}
+.review-item{padding:1.25rem;border-bottom:1px solid var(--border);transition:background .15s;cursor:pointer}
+.review-item:hover{background:var(--bg3)}
+.review-item:last-child{border-bottom:none}
+.review-item.urgent{border-left:3px solid var(--red)}
+.review-item.flagged{border-left:3px solid var(--amber)}
+.review-top{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:.625rem;flex-wrap:wrap}
+.review-meta{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.store-badge{font-size:10px;font-weight:600;padding:2px 7px;border-radius:4px;letter-spacing:.04em}
+.store-android{background:var(--green-dim);color:var(--green)}
+.store-ios{background:var(--brand-dim);color:var(--brand)}
+.stars{display:flex;gap:2px;color:var(--amber);font-size:12px}
+.review-date{font-size:11px;color:var(--text3)}
+.review-badges{display:flex;align-items:center;gap:.375rem;flex-wrap:wrap}
+.badge{font-size:10px;font-weight:600;padding:2px 8px;border-radius:4px;letter-spacing:.03em;white-space:nowrap}
+.badge-red{background:var(--red-dim);color:var(--red)}
+.badge-amber{background:var(--amber-dim);color:var(--amber)}
+.badge-green{background:var(--green-dim);color:var(--green)}
+.badge-purple{background:var(--purple-dim);color:var(--purple)}
+.badge-teal{background:var(--teal-dim);color:var(--teal)}
+.badge-gray{background:var(--bg4);color:var(--text2)}
+.badge-brand{background:var(--brand-dim);color:var(--brand)}
+.review-text{font-size:13px;color:var(--text2);line-height:1.6;margin-bottom:.875rem}
+.review-text strong{color:var(--text)}
+.review-actions{display:flex;align-items:center;gap:.625rem;flex-wrap:wrap}
+.action-btn{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:500;padding:5px 12px;border-radius:7px;border:1px solid var(--border);color:var(--text2);cursor:pointer;background:var(--bg3);font-family:'Inter',sans-serif;transition:all .15s}
+.action-btn:hover{border-color:var(--border2);color:var(--text)}
+.action-btn.primary{background:var(--brand-dim);border-color:var(--brand);color:var(--brand)}
+.action-btn.primary:hover{background:var(--brand);color:#fff}
+.action-btn.danger{background:var(--red-dim);border-color:var(--red);color:var(--red)}
+.action-btn.success{background:var(--green-dim);border-color:var(--green);color:var(--green)}
+.routing-tag{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text3);margin-left:auto}
+.routing-arrow{font-size:11px}
+
+/* ── AI REPLY DRAWER ── */
+.drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:200;display:none;align-items:flex-end;justify-content:center}
+.drawer-overlay.show{display:flex}
+.drawer{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2) var(--r2) 0 0;width:min(700px,100vw);max-height:85vh;overflow-y:auto;padding:1.5rem;animation:slideUp .25s ease}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+.drawer-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
+.drawer-title{font-size:15px;font-weight:600;color:var(--text)}
+.drawer-close{background:var(--bg3);border:1px solid var(--border);color:var(--text2);width:28px;height:28px;border-radius:7px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.drawer-close:hover{color:var(--text);border-color:var(--border2)}
+.original-review{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:1rem;margin-bottom:1.25rem}
+.original-label{font-size:10px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:.5rem}
+.original-text{font-size:13px;color:var(--text2);line-height:1.6}
+.ai-label-row{display:flex;align-items:center;gap:.5rem;margin-bottom:.5rem}
+.ai-label{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.06em}
+.ai-badge{font-size:10px;font-weight:600;padding:1px 7px;border-radius:4px;background:var(--purple-dim);color:var(--purple)}
+.reply-textarea{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:.875rem 1rem;font-size:13px;font-family:'Inter',sans-serif;color:var(--text);resize:vertical;min-height:120px;outline:none;transition:border-color .2s;line-height:1.6}
+.reply-textarea:focus{border-color:var(--brand)}
+.guideline-chips{display:flex;gap:.5rem;flex-wrap:wrap;margin:.75rem 0}
+.chip{font-size:11px;padding:3px 9px;border-radius:999px;background:var(--bg4);color:var(--text3);border:1px solid var(--border)}
+.chip.ok{background:var(--green-dim);color:var(--green);border-color:transparent}
+.chip.warn{background:var(--amber-dim);color:var(--amber);border-color:transparent}
+.drawer-footer{display:flex;gap:.75rem;margin-top:1.25rem;flex-wrap:wrap}
+.drawer-btn{flex:1;padding:10px;border-radius:9px;font-size:13px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;border:1px solid var(--border);transition:all .15s;text-align:center}
+.drawer-btn.approve{background:var(--green);color:#fff;border-color:var(--green)}
+.drawer-btn.approve:hover{background:#16a34a}
+.drawer-btn.edit{background:var(--bg3);color:var(--text2)}
+.drawer-btn.edit:hover{color:var(--text);border-color:var(--border2)}
+.drawer-btn.route{background:var(--amber-dim);color:var(--amber);border-color:var(--amber)}
+
+/* ── ROUTING MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);z-index:300;display:none;align-items:center;justify-content:center;padding:1rem}
+.modal-overlay.show{display:flex}
+.modal{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);width:min(480px,100%);padding:1.5rem;animation:fadeUp .2s ease}
+@keyframes fadeUp{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-title{font-size:15px;font-weight:600;color:var(--text);margin-bottom:.25rem}
+.modal-sub{font-size:12px;color:var(--text3);margin-bottom:1.25rem}
+.team-option{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r);margin-bottom:.625rem;cursor:pointer;transition:all .15s}
+.team-option:hover,.team-option.selected{border-color:var(--brand);background:var(--brand-dim)}
+.team-icon{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.team-name{font-size:13px;font-weight:600;color:var(--text)}
+.team-desc{font-size:11px;color:var(--text3)}
+.modal-note{margin:1rem 0;padding:.75rem 1rem;background:var(--bg3);border-radius:var(--r);border:1px solid var(--border)}
+.modal-note label{font-size:12px;color:var(--text3);display:block;margin-bottom:.375rem}
+.modal-note textarea{width:100%;background:transparent;border:none;color:var(--text2);font-size:12px;font-family:'Inter',sans-serif;resize:none;outline:none;height:56px;line-height:1.5}
+.modal-footer{display:flex;gap:.75rem;margin-top:1.25rem}
+.modal-btn{flex:1;padding:10px;border-radius:9px;font-size:13px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;border:1px solid var(--border);transition:all .15s}
+.modal-btn.confirm{background:var(--brand);color:#fff;border-color:var(--brand)}
+.modal-btn.confirm:hover{background:#3b7de8}
+.modal-btn.cancel{background:var(--bg3);color:var(--text2)}
+.modal-btn.cancel:hover{color:var(--text)}
+
+/* ── TREND CHART ── */
+.chart-bars{display:flex;align-items:flex-end;gap:4px;height:80px;padding-top:8px}
+.chart-bar-group{display:flex;flex-direction:column;align-items:center;flex:1;gap:2px}
+.chart-bar{width:100%;border-radius:3px 3px 0 0;transition:opacity .15s}
+.chart-bar:hover{opacity:.8}
+.chart-x{font-size:9px;color:var(--text3);margin-top:4px;text-align:center}
+
+/* ── EMPTY STATE ── */
+.empty{padding:2.5rem;text-align:center;color:var(--text3);font-size:13px}
+.empty-icon{font-size:32px;margin-bottom:.75rem}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--bg2);border:1px solid var(--green);border-radius:var(--r);padding:.875rem 1.25rem;font-size:13px;color:var(--text);z-index:500;display:flex;align-items:center;gap:.625rem;box-shadow:0 8px 32px rgba(0,0,0,.4);transform:translateY(80px);opacity:0;transition:all .3s ease;max-width:320px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast-icon{font-size:16px;flex-shrink:0}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <span>●</span> Review Intel
+  </div>
+  <div class="sidebar-section">Overview</div>
+  <button class="nav-item active">📊 Dashboard</button>
+  <button class="nav-item">📈 Trends</button>
+  <div class="sidebar-section">Reviews</div>
+  <button class="nav-item">🔴 Urgent <span class="nav-badge" id="urgentCount">3</span></button>
+  <button class="nav-item">🤖 AI Replies</button>
+  <button class="nav-item">📤 Routed</button>
+  <button class="nav-item">✅ Resolved</button>
+  <div class="sidebar-section">Config</div>
+  <button class="nav-item">⚙️ Routing rules</button>
+  <button class="nav-item">📝 Reply templates</button>
+  <button class="nav-item">🔗 Integrations</button>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title">Review Intelligence Dashboard</div>
+      <div class="topbar-sub">Play Store · App Store · Last synced 14 minutes ago</div>
+    </div>
+    <div class="topbar-right">
+      <div class="sync-badge"><div class="sync-dot"></div> Live sync</div>
+      <button class="filter-btn active" onclick="filterReviews('all',this)">All</button>
+      <button class="filter-btn" onclick="filterReviews('urgent',this)">🔴 Urgent</button>
+      <button class="filter-btn" onclick="filterReviews('pending',this)">⏳ Pending</button>
+      <button class="filter-btn" onclick="filterReviews('android',this)">Android</button>
+      <button class="filter-btn" onclick="filterReviews('ios',this)">iOS</button>
+    </div>
+  </div>
+
+  <div class="content">
+
+    <!-- STATS -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Total reviews</div>
+        <div class="stat-val">284</div>
+        <div class="stat-delta up">↑ 18 this week</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Avg. rating</div>
+        <div class="stat-val" style="color:var(--amber)">3.8</div>
+        <div class="stat-delta dn">↓ 0.2 vs last week</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Urgent flags</div>
+        <div class="stat-val" style="color:var(--red)" id="statUrgent">3</div>
+        <div class="stat-delta dn">Need action today</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">AI replies ready</div>
+        <div class="stat-val" style="color:var(--purple)">8</div>
+        <div class="stat-delta">Awaiting approval</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Routed today</div>
+        <div class="stat-val" style="color:var(--teal)">5</div>
+        <div class="stat-delta up">↑ 3 vs yesterday</div>
+      </div>
+    </div>
+
+    <!-- SENTIMENT + TREND -->
+    <div class="sentiment-row">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Sentiment breakdown</div>
+          <div class="panel-meta">Last 30 days · 284 reviews</div>
+        </div>
+        <div class="sentiment-bars">
+          <div class="s-bar-row">
+            <div class="s-bar-label" style="color:var(--green)">Positive</div>
+            <div class="s-bar-track"><div class="s-bar-fill" style="width:52%;background:var(--green)"></div></div>
+            <div class="s-bar-pct" style="color:var(--green)">52%</div>
+          </div>
+          <div class="s-bar-row">
+            <div class="s-bar-label" style="color:var(--text3)">Neutral</div>
+            <div class="s-bar-track"><div class="s-bar-fill" style="width:21%;background:var(--text3)"></div></div>
+            <div class="s-bar-pct" style="color:var(--text3)">21%</div>
+          </div>
+          <div class="s-bar-row">
+            <div class="s-bar-label" style="color:var(--amber)">Mixed</div>
+            <div class="s-bar-track"><div class="s-bar-fill" style="width:15%;background:var(--amber)"></div></div>
+            <div class="s-bar-pct" style="color:var(--amber)">15%</div>
+          </div>
+          <div class="s-bar-row">
+            <div class="s-bar-label" style="color:var(--red)">Negative</div>
+            <div class="s-bar-track"><div class="s-bar-fill" style="width:12%;background:var(--red)"></div></div>
+            <div class="s-bar-pct" style="color:var(--red)">12%</div>
+          </div>
+        </div>
+        <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border)">
+          <div class="panel-meta" style="margin-bottom:.625rem">By category</div>
+          <div style="display:flex;flex-wrap:wrap;gap:.375rem">
+            <span class="badge badge-red">Bug / crash · 18</span>
+            <span class="badge badge-amber">Login issue · 24</span>
+            <span class="badge badge-brand">Job search · 31</span>
+            <span class="badge badge-purple">Feature req · 42</span>
+            <span class="badge badge-green">Praise · 148</span>
+            <span class="badge badge-gray">Other · 21</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Rating trend</div>
+          <div class="panel-meta">Daily average · last 7 days</div>
+        </div>
+        <div class="chart-bars" id="chartBars"></div>
+        <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:.5rem">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--brand)"></div>Android<div class="legend-val" style="margin-left:auto">3.9 avg</div></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div>iOS<div class="legend-val" style="margin-left:auto">3.6 avg</div></div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div>1–2 star this week<div class="legend-val" style="margin-left:auto;color:var(--amber)">14 reviews</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- REVIEW TABLE -->
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <div class="table-title">Incoming reviews</div>
+        <button class="tab-pill active" onclick="switchTab('all',this)">All</button>
+        <button class="tab-pill red" onclick="switchTab('urgent',this)">🔴 Urgent</button>
+        <button class="tab-pill" onclick="switchTab('ai',this)">🤖 AI ready</button>
+        <button class="tab-pill" onclick="switchTab('routed',this)">📤 Routed</button>
+      </div>
+      <div class="review-list" id="reviewList"></div>
+    </div>
+
+  </div>
+</div>
+</div>
+
+<!-- AI REPLY DRAWER -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer(event)">
+  <div class="drawer">
+    <div class="drawer-header">
+      <div class="drawer-title">🤖 AI Reply — Review by <span id="drawerReviewer"></span></div>
+      <button class="drawer-close" onclick="closeDrawerDirect()">✕</button>
+    </div>
+    <div class="original-review">
+      <div class="original-label">Original review</div>
+      <div class="original-text" id="drawerOriginal"></div>
+    </div>
+    <div class="ai-label-row">
+      <div class="ai-label">AI drafted reply</div>
+      <div class="ai-badge">Azure AI · Claude</div>
+    </div>
+    <div class="guideline-chips">
+      <span class="chip ok">✓ Tone: professional</span>
+      <span class="chip ok">✓ No promises made</span>
+      <span class="chip ok">✓ Under 150 words</span>
+      <span class="chip ok">✓ Template: praise_generic</span>
+    </div>
+    <textarea class="reply-textarea" id="drawerReply" rows="5"></textarea>
+    <div style="font-size:11px;color:var(--text3);margin-top:.5rem">You can edit this reply before approving. All approved replies are logged.</div>
+    <div class="drawer-footer">
+      <button class="drawer-btn approve" onclick="approveReply()">✓ Approve & publish</button>
+      <button class="drawer-btn edit" onclick="document.getElementById('drawerReply').focus()">✎ Edit reply</button>
+      <button class="drawer-btn route" onclick="closeDrawerDirect(); openRouteModal(currentReviewId)">→ Route to team instead</button>
+    </div>
+  </div>
+</div>
+
+<!-- ROUTE MODAL -->
+<div class="modal-overlay" id="routeModal" onclick="closeRouteModal(event)">
+  <div class="modal">
+    <div class="modal-title">Route to team</div>
+    <div class="modal-sub">Select the team best suited to handle this review</div>
+    <div class="team-option" id="team-product" onclick="selectTeam('product')">
+      <div class="team-icon" style="background:var(--brand-dim)">⚙️</div>
+      <div>
+        <div class="team-name">Product / Tech</div>
+        <div class="team-desc">Bugs, crashes, performance, feature requests</div>
+      </div>
+    </div>
+    <div class="team-option" id="team-ops" onclick="selectTeam('ops')">
+      <div class="team-icon" style="background:var(--amber-dim)">🔧</div>
+      <div>
+        <div class="team-name">Ops (Internal)</div>
+        <div class="team-desc">Content quality, moderation, platform issues</div>
+      </div>
+    </div>
+    <div class="team-option" id="team-support" onclick="selectTeam('support')">
+      <div class="team-icon" style="background:var(--teal-dim)">💬</div>
+      <div>
+        <div class="team-name">Jobseeker Support</div>
+        <div class="team-desc">Login, account, job search, application issues</div>
+      </div>
+    </div>
+    <div class="modal-note">
+      <label>Add context for the team (optional)</label>
+      <textarea id="routeNote" placeholder="e.g. This user mentions the issue started after the v2.4 update..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="modal-btn cancel" onclick="closeRouteModalDirect()">Cancel</button>
+      <button class="modal-btn confirm" onclick="confirmRoute()">Send via Outlook →</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast">
+  <span class="toast-icon">✓</span>
+  <span id="toastMsg">Action completed</span>
+</div>
+
+<script>
+const reviews = [
+  {
+    id: 1, store: 'android', reviewer: 'Rahul M.', rating: 1,
+    date: '2 hours ago', text: 'App crashes every time I try to upload my resume. Tried 3 times, lost my work. This is completely broken. 1 star until fixed.',
+    sentiment: 'negative', category: 'bug', urgency: 'urgent',
+    status: 'pending', route: null,
+    aiReply: null
+  },
+  {
+    id: 2, store: 'ios', reviewer: 'Priya S.', rating: 2,
+    date: '3 hours ago', text: 'I cannot login since yesterday. Tried resetting password twice, still getting "Invalid credentials" error. Please fix this asap.',
+    sentiment: 'negative', category: 'login', urgency: 'urgent',
+    status: 'pending', route: null,
+    aiReply: null
+  },
+  {
+    id: 3, store: 'android', reviewer: 'Ankit V.', rating: 2,
+    date: '4 hours ago', text: 'Job search filters are completely broken. When I select "Remote" it shows office jobs. Was working fine last week.',
+    sentiment: 'negative', category: 'jobsearch', urgency: 'urgent',
+    status: 'pending', route: null,
+    aiReply: null
+  },
+  {
+    id: 4, store: 'ios', reviewer: 'Meera K.', rating: 5,
+    date: '5 hours ago', text: 'Best job app in India! Got placed at a great company within 3 weeks of using hirist. The recommendations are very accurate. Highly recommend!',
+    sentiment: 'positive', category: 'praise', urgency: 'normal',
+    status: 'ai_ready', route: null,
+    aiReply: `Thank you so much for this wonderful review, Meera! We're absolutely delighted to hear about your placement — that's exactly what hirist is built for.\n\nWishing you a fantastic start at your new company! 🎉\n\n— Team hirist`
+  },
+  {
+    id: 5, store: 'android', reviewer: 'Deepak R.', rating: 4,
+    date: '6 hours ago', text: 'Really good app overall. Would love a dark mode option and better salary filters. The job matching is spot on though.',
+    sentiment: 'positive', category: 'feature', urgency: 'normal',
+    status: 'ai_ready', route: null,
+    aiReply: `Thanks for the kind words and the feedback, Deepak! We're glad the job matching is working well for you.\n\nDark mode and improved salary filters are both on our product radar — we appreciate you taking the time to share what you'd like to see. Stay tuned for updates!\n\n— Team hirist`
+  },
+  {
+    id: 6, store: 'ios', reviewer: 'Sneha T.', rating: 5,
+    date: '8 hours ago', text: 'Smooth experience, good UI. Much better than other job apps I have used.',
+    sentiment: 'positive', category: 'praise', urgency: 'normal',
+    status: 'ai_ready', route: null,
+    aiReply: `Thank you, Sneha! We're glad the experience feels smooth — our team puts a lot of thought into the UI. Really appreciate you taking the time to share this! 😊\n\n— Team hirist`
+  },
+  {
+    id: 7, store: 'android', reviewer: 'Vikram N.', rating: 3,
+    date: '10 hours ago', text: 'App is decent but very slow to load on 4G. Takes almost 10 seconds to open. Please optimise the performance.',
+    sentiment: 'mixed', category: 'bug', urgency: 'normal',
+    status: 'routed', route: 'product',
+    aiReply: null
+  },
+  {
+    id: 8, store: 'ios', reviewer: 'Kavya L.', rating: 4,
+    date: '12 hours ago', text: 'The app is great! Please add a feature to track application status in one place. That would make it perfect.',
+    sentiment: 'positive', category: 'feature', urgency: 'normal',
+    status: 'ai_ready', route: null,
+    aiReply: `We love this idea, Kavya! An application status tracker is definitely something we've been thinking about.\n\nThank you for the suggestion — feedback like yours directly shapes what we build next. Watch this space! 🚀\n\n— Team hirist`
+  },
+  {
+    id: 9, store: 'android', reviewer: 'Arjun P.', rating: 1,
+    date: '1 day ago', text: 'My account got blocked without any reason or email. I have been using this app for 2 years and suddenly cannot access it.',
+    sentiment: 'negative', category: 'login', urgency: 'urgent',
+    status: 'routed', route: 'support',
+    aiReply: null
+  },
+];
+
+let currentFilter = 'all';
+let currentTab = 'all';
+let currentReviewId = null;
+let selectedTeam = null;
+
+// ── RENDER REVIEWS ────────────────────────────────────────────────
+function getFilteredReviews() {
+  return reviews.filter(r => {
+    const storeMatch = currentFilter === 'all' || currentFilter === r.store;
+    const urgentMatch = currentFilter === 'urgent' ? r.urgency === 'urgent' : true;
+    const pendingMatch = currentFilter === 'pending' ? r.status === 'pending' : true;
+    const tabMatch =
+      currentTab === 'all' ? true :
+      currentTab === 'urgent' ? r.urgency === 'urgent' :
+      currentTab === 'ai' ? r.status === 'ai_ready' :
+      currentTab === 'routed' ? r.status === 'routed' : true;
+    return storeMatch && urgentMatch && pendingMatch && tabMatch;
+  });
+}
+
+function renderStars(n) {
+  return Array.from({length:5}, (_,i) =>
+    `<span style="color:${i < n ? 'var(--amber)' : 'var(--bg4)'}">★</span>`
+  ).join('');
+}
+
+function categoryBadge(cat) {
+  const map = {
+    bug: ['badge-red','🐛 Bug / crash'],
+    login: ['badge-amber','🔐 Login issue'],
+    jobsearch: ['badge-brand','🔍 Job search'],
+    feature: ['badge-purple','💡 Feature req'],
+    praise: ['badge-green','⭐ Praise'],
+  };
+  const [cls, label] = map[cat] || ['badge-gray', cat];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+function sentimentBadge(s) {
+  const map = {
+    positive: ['badge-green','Positive'],
+    negative: ['badge-red','Negative'],
+    mixed: ['badge-amber','Mixed'],
+    neutral: ['badge-gray','Neutral'],
+  };
+  const [cls, label] = map[s] || ['badge-gray', s];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+function statusBadge(r) {
+  if (r.status === 'ai_ready') return `<span class="badge badge-purple">🤖 AI reply ready</span>`;
+  if (r.status === 'routed') {
+    const teamNames = {product:'→ Product/Tech', ops:'→ Ops', support:'→ Jobseeker Support'};
+    return `<span class="badge badge-teal">${teamNames[r.route] || '→ Routed'}</span>`;
+  }
+  if (r.urgency === 'urgent') return `<span class="badge badge-red">🔴 Urgent</span>`;
+  return `<span class="badge badge-gray">⏳ Pending</span>`;
+}
+
+function renderActions(r) {
+  if (r.status === 'ai_ready') {
+    return `
+      <button class="action-btn primary" onclick="openDrawer(${r.id})">🤖 Review AI reply</button>
+      <button class="action-btn" onclick="openRouteModal(${r.id})">📤 Route to team</button>
+      <button class="action-btn" onclick="markResolved(${r.id})">✓ Dismiss</button>
+    `;
+  }
+  if (r.status === 'routed') {
+    return `<span style="font-size:12px;color:var(--teal)">✓ Forwarded via Outlook</span>`;
+  }
+  if (r.urgency === 'urgent') {
+    return `
+      <button class="action-btn danger" onclick="openRouteModal(${r.id})">🚨 Route urgently</button>
+      <button class="action-btn" onclick="markResolved(${r.id})">✓ Mark handled</button>
+    `;
+  }
+  return `
+    <button class="action-btn" onclick="openRouteModal(${r.id})">📤 Route to team</button>
+    <button class="action-btn primary" onclick="generateAIReply(${r.id})">🤖 Generate reply</button>
+    <button class="action-btn" onclick="markResolved(${r.id})">✓ Dismiss</button>
+  `;
+}
+
+function renderReviews() {
+  const list = document.getElementById('reviewList');
+  const filtered = getFilteredReviews();
+  if (!filtered.length) {
+    list.innerHTML = `<div class="empty"><div class="empty-icon">🎉</div>No reviews in this view</div>`;
+    return;
+  }
+  list.innerHTML = filtered.map(r => `
+    <div class="review-item ${r.urgency === 'urgent' && r.status === 'pending' ? 'urgent' : r.status === 'ai_ready' ? 'flagged' : ''}" data-id="${r.id}">
+      <div class="review-top">
+        <div class="review-meta">
+          <span class="store-badge ${r.store === 'android' ? 'store-android' : 'store-ios'}">${r.store === 'android' ? 'ANDROID' : 'iOS'}</span>
+          <div class="stars">${renderStars(r.rating)}</div>
+          <span style="font-size:13px;font-weight:600;color:var(--text)">${r.reviewer}</span>
+          <span class="review-date">${r.date}</span>
+        </div>
+        <div class="review-badges">
+          ${sentimentBadge(r.sentiment)}
+          ${categoryBadge(r.category)}
+          ${statusBadge(r)}
+        </div>
+      </div>
+      <div class="review-text">${r.text}</div>
+      <div class="review-actions">${renderActions(r)}</div>
+    </div>
+  `).join('');
+  // update urgent count
+  const urgentLeft = reviews.filter(r => r.urgency === 'urgent' && r.status === 'pending').length;
+  document.getElementById('urgentCount').textContent = urgentLeft;
+  document.getElementById('statUrgent').textContent = urgentLeft;
+}
+
+// ── FILTERS ──────────────────────────────────────────────────────
+function filterReviews(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderReviews();
+}
+
+function switchTab(t, btn) {
+  currentTab = t;
+  document.querySelectorAll('.tab-pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderReviews();
+}
+
+// ── AI REPLY DRAWER ───────────────────────────────────────────────
+function openDrawer(id) {
+  const r = reviews.find(x => x.id === id);
+  if (!r || !r.aiReply) return;
+  currentReviewId = id;
+  document.getElementById('drawerReviewer').textContent = r.reviewer;
+  document.getElementById('drawerOriginal').textContent = r.text;
+  document.getElementById('drawerReply').value = r.aiReply;
+  document.getElementById('drawerOverlay').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeDrawer(e) {
+  if (e && e.target !== document.getElementById('drawerOverlay')) return;
+  closeDrawerDirect();
+}
+function closeDrawerDirect() {
+  document.getElementById('drawerOverlay').classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+function approveReply() {
+  const r = reviews.find(x => x.id === currentReviewId);
+  if (r) { r.status = 'routed'; r.route = 'replied'; }
+  closeDrawerDirect();
+  showToast('✓ Reply approved and published to store');
+  renderReviews();
+}
+
+function generateAIReply(id) {
+  const r = reviews.find(x => x.id === id);
+  if (!r) return;
+  r.aiReply = `Thank you for your feedback. We're sorry to hear about the experience you've had. Our team is actively looking into this and will work to resolve it as quickly as possible.\n\nIf you need immediate assistance, please reach out to us at support@hirist.com with your registered email.\n\n— Team hirist`;
+  r.status = 'ai_ready';
+  renderReviews();
+  showToast('🤖 AI reply generated — review before approving');
+}
+
+// ── ROUTE MODAL ───────────────────────────────────────────────────
+function openRouteModal(id) {
+  currentReviewId = id;
+  selectedTeam = null;
+  ['product','ops','support'].forEach(t =>
+    document.getElementById('team-'+t).classList.remove('selected')
+  );
+  document.getElementById('routeNote').value = '';
+  document.getElementById('routeModal').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeRouteModal(e) {
+  if (e && e.target !== document.getElementById('routeModal')) return;
+  closeRouteModalDirect();
+}
+function closeRouteModalDirect() {
+  document.getElementById('routeModal').classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+function selectTeam(t) {
+  selectedTeam = t;
+  ['product','ops','support'].forEach(x =>
+    document.getElementById('team-'+x).classList.remove('selected')
+  );
+  document.getElementById('team-'+t).classList.add('selected');
+}
+
+function confirmRoute() {
+  if (!selectedTeam) { showToast('⚠️ Please select a team first'); return; }
+  const r = reviews.find(x => x.id === currentReviewId);
+  if (r) { r.status = 'routed'; r.route = selectedTeam; }
+  closeRouteModalDirect();
+  const teamNames = {product:'Product / Tech team',ops:'Ops team',support:'Jobseeker Support team'};
+  showToast(`📧 Routed to ${teamNames[selectedTeam]} via Outlook`);
+  renderReviews();
+}
+
+function markResolved(id) {
+  const idx = reviews.findIndex(x => x.id === id);
+  if (idx > -1) reviews.splice(idx, 1);
+  renderReviews();
+  showToast('✓ Review marked as handled');
+}
+
+// ── CHART ─────────────────────────────────────────────────────────
+function renderChart() {
+  const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const vals = [3.9, 4.1, 3.7, 3.5, 3.8, 4.2, 3.6];
+  const max = 5;
+  const container = document.getElementById('chartBars');
+  container.innerHTML = days.map((d,i) => {
+    const h = Math.round((vals[i]/max)*100);
+    const col = vals[i] >= 4 ? 'var(--green)' : vals[i] >= 3 ? 'var(--amber)' : 'var(--red)';
+    return `<div class="chart-bar-group">
+      <div style="font-size:10px;color:var(--text3);margin-bottom:3px">${vals[i]}</div>
+      <div class="chart-bar" style="height:${h}%;background:${col}" title="${d}: ${vals[i]}★"></div>
+      <div class="chart-x">${d}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── TOAST ─────────────────────────────────────────────────────────
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+// ── INIT ──────────────────────────────────────────────────────────
+renderReviews();
+renderChart();
+</script>
+</body>
+</html>
